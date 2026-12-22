@@ -4,28 +4,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application>
+        <!-- Invisible bridge from the foreground-service notification into LaunchActivity. -->
         <activity
             android:name="org.telegram.mcp.ui.McpSettingsActivity"
             android:exported="false"
-            android:label="MCP Server"
-            android:theme="@style/Theme.TgMcp" />
-        <activity
-            android:name="org.telegram.mcp.ui.McpChatsActivity"
-            android:exported="false"
-            android:label="Exposed chats"
-            android:theme="@style/Theme.TgMcp" />
-        <activity
-            android:name="org.telegram.mcp.ui.McpLogActivity"
-            android:exported="false"
-            android:label="MCP activity log"
-            android:theme="@style/Theme.TgMcp" />
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.TMessages.Transparent" />
+
         <activity
             android:name="org.telegram.mcp.ui.McpApprovalActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="Approve MCP message"
-            android:theme="@style/Theme.TgMcp.Approval" />
+            android:theme="@style/Theme.TMessages.TransparentWithAlerts" />
 
         <service
             android:name="org.telegram.mcp.service.McpServerService"

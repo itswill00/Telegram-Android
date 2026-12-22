@@ -1,24 +1,18 @@
 /*
- * This file is part of Unofficial Telegram MCP, a fork of Telegram for Android.
+ * This file is part of MCGram (Unofficial Telegram MCP), a fork of Telegram for Android.
  * Licensed under the GNU GPL v2 or later. See the repository LICENSE file.
  */
 package org.telegram.mcp;
 
-import android.app.Activity;
-import android.content.Intent;
+import org.telegram.mcp.ui.McpSettingsFragment;
+import org.telegram.ui.ActionBar.BaseFragment;
 
-import org.telegram.mcp.ui.McpSettingsActivity;
-
-/** Reflection entry point used by the small settings hook in the upstream app. */
+/** Reflection entry point used by the small upstream hooks in SettingsActivity and LaunchActivity. */
 public final class McpEntryPoint {
     private McpEntryPoint() {
     }
 
-    public static void openSettings(Activity activity) {
-        if (activity == null) {
-            return;
-        }
-        Intent intent = new Intent(activity, McpSettingsActivity.class);
-        activity.startActivity(intent);
+    public static BaseFragment newSettingsFragment() {
+        return new McpSettingsFragment();
     }
 }

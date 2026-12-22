@@ -656,6 +656,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         checkLayout();
         checkSystemBarColors();
         handleIntent(getIntent(), false, savedInstanceState != null, false, null, true, true);
+        maybeOpenMcpSettings(getIntent());
         try {
             String os1 = Build.DISPLAY;
             String os2 = Build.USER;
@@ -6306,6 +6307,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         invalidateTabletMode();
         checkLayout();
         handleIntent(intent, true, false, false, null, true, true);
+        maybeOpenMcpSettings(intent);
     }
 
     public void onNewIntent(Intent intent, Browser.Progress progress) {
@@ -6313,6 +6315,25 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         invalidateTabletMode();
         checkLayout();
         handleIntent(intent, true, false, false, progress, true, false);
+        maybeOpenMcpSettings(intent);
+    }
+
+    private void maybeOpenMcpSettings(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra("open_mcp_settings", false)) {
+            return;
+        }
+        intent.removeExtra("open_mcp_settings");
+        if (currentAccount < 0 || currentAccount >= UserConfig.MAX_ACCOUNT_COUNT || !UserConfig.getInstance(currentAccount).isClientActivated()) {
+            return;
+        }
+        try {
+            Object fragment = Class.forName("org.telegram.mcp.McpEntryPoint").getMethod("newSettingsFragment").invoke(null);
+            if (fragment instanceof BaseFragment) {
+                presentFragment((BaseFragment) fragment, false, false);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     @Override

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Unofficial Telegram MCP</string>
-    <string name="AppNameBeta">Unofficial Telegram MCP Beta</string>
+    <string name="AppName">MCGram</string>
+    <string name="AppNameBeta">MCGram Beta</string>
 </resources>

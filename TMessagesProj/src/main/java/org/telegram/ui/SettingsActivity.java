@@ -938,7 +938,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             case 26: {
                 try {
-                    Class.forName("org.telegram.mcp.McpEntryPoint").getMethod("openSettings", android.app.Activity.class).invoke(null, getParentActivity());
+                    Object fragment = Class.forName("org.telegram.mcp.McpEntryPoint").getMethod("newSettingsFragment").invoke(null);
+                    if (fragment instanceof BaseFragment) {
+                        presentSettingFragment((BaseFragment) fragment);
+                    }
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
