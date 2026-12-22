@@ -19,6 +19,8 @@ include ':TMessagesProj_Modules:jlatexmath'
 project(':TMessagesProj_Modules:jlatexmath').projectDir = file('TMessagesProj_Modules/jlatexmath/jlatexmath')
 include ':TMessagesProj_Modules:mcp-core'
 include ':TMessagesProj_Modules:mcp-android'
+include ':TMessagesProj_Modules:ai-core'
+include ':TMessagesProj_Modules:ai-android'
 
 dependencyResolutionManagement {
     repositories {

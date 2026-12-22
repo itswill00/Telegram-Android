@@ -1,0 +1,2 @@
+-keep class org.telegram.ai.AiEntryPoint { public static org.telegram.ui.ActionBar.BaseFragment newAssistantFragment(); public static org.telegram.ui.ActionBar.BaseFragment newSettingsFragment(); }
+-keep class org.telegram.ai.AiConversationStore$StoredMessage { *; }
