@@ -43,8 +43,10 @@ public class BuildVars {
     public static boolean IS_BILLING_UNAVAILABLE = false;
 
     // works only on official app ids, disable on your forks
-    public static boolean SUPPORTS_PASSKEYS = true;
-    public static boolean SUPPORTS_FPNV = true;
+    // Disabled in this fork: FCM/Firebase is not configured for io.github.itswill00.tgmcp*,
+    // and FPNV calls FirebaseApp.getInstance() which crashes without a default FirebaseApp.
+    public static boolean SUPPORTS_PASSKEYS = false;
+    public static boolean SUPPORTS_FPNV = false;
 
     static {
         if (ApplicationLoader.applicationContext != null) {
