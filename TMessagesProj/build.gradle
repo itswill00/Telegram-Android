@@ -126,6 +126,14 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
+def tgmcpLocalProps = new Properties()
+def tgmcpLocalFile = rootProject.file('local.properties')
+if (tgmcpLocalFile.exists()) {
+    tgmcpLocalFile.withInputStream { tgmcpLocalProps.load(it) }
+}
+def tgmcpApiId = tgmcpLocalProps.getProperty('TGMCP_API_ID') ?: System.getenv('TGMCP_API_ID') ?: ''
+def tgmcpApiHash = tgmcpLocalProps.getProperty('TGMCP_API_HASH') ?: System.getenv('TGMCP_API_HASH') ?: ''
+
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
@@ -157,6 +165,8 @@ android {
 
     defaultConfig {
         minSdk 23
+        buildConfigField "int", "TELEGRAM_API_ID", (tgmcpApiId ?: '0')
+        buildConfigField "String", "TELEGRAM_API_HASH", "\"" + (tgmcpApiHash ?: '').toString().replace('\\', '\\\\').replace('"', '\\"') + "\""
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
@@ -166,6 +176,9 @@ android {
             cmake {
                 version '3.22.1'
                 arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                if (new File('/usr/bin/ccache').exists()) {
+                    arguments '-DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache'
+                }
                 targets 'tmessages.49', 'twidget'
             }
         }
