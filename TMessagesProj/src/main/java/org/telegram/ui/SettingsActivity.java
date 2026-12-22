@@ -803,6 +803,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
+        items.add(SettingCell.Factory.of(26, 0xFF14B8A6, 0xFF0F766E, R.drawable.settings_data, "MCP Server", "Local AI access (off by default)"));
 
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
@@ -934,6 +935,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 10:
                 presentSettingFragment(new LanguageSelectActivity());
                 break;
+
+            case 26: {
+                try {
+                    Class.forName("org.telegram.mcp.McpEntryPoint").getMethod("openSettings", android.app.Activity.class).invoke(null, getParentActivity());
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                break;
+            }
 
             case 11:
                 presentSettingFragment(new PremiumPreviewFragment("settings"));

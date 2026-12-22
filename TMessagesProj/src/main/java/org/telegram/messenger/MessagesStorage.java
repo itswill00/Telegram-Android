@@ -9843,6 +9843,119 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    // ---- MCP read-only helpers (added for the isolated MCP module) ----
+    public static final int MCP_MODE_LATEST = 0;
+    public static final int MCP_MODE_UNREAD = 1;
+    public static final int MCP_MODE_SCAN = 2;
+
+    public static final class McpStoredMessage {
+        public int id;
+        public int date;
+        public long fromId;
+        public boolean outgoing;
+        public boolean unread;
+        public String text;
+        public String mediaType;
+    }
+
+    /**
+     * Read-only helper for the on-device MCP server. Never exposes secret chats or Telegram's
+     * service chat 777000. Runs on storageQueue and waits up to 8 seconds for the result.
+     */
+    public ArrayList<McpStoredMessage> getMcpMessages(long dialogId, int limit, int maxId, int mode) {
+        ArrayList<McpStoredMessage> result = new ArrayList<>();
+        if (limit <= 0 || dialogId == 777000 || DialogObject.isEncryptedDialog(dialogId) || DialogObject.isFolderDialogId(dialogId)) {
+            return result;
+        }
+        final int safeLimit = Math.min(limit, 5000);
+        CountDownLatch latch = new CountDownLatch(1);
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            try {
+                StringBuilder sql = new StringBuilder("SELECT mid, date, data, read_state, out FROM messages_v2 WHERE uid = ").append(dialogId);
+                if (mode == MCP_MODE_UNREAD) {
+                    sql.append(" AND out = 0 AND read_state IN (0, 2)");
+                }
+                if (maxId > 0) {
+                    sql.append(" AND mid < ").append(maxId);
+                }
+                sql.append(" ORDER BY mid DESC LIMIT ").append(safeLimit);
+                cursor = database.queryFinalized(sql.toString());
+                long selfId = getUserConfig().clientUserId;
+                while (cursor.next()) {
+                    NativeByteBuffer data = cursor.byteBufferValue(2);
+                    if (data == null) {
+                        continue;
+                    }
+                    try {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message == null) {
+                            continue;
+                        }
+                        message.readAttachPath(data, selfId);
+                        McpStoredMessage item = new McpStoredMessage();
+                        item.id = cursor.intValue(0);
+                        item.date = cursor.intValue(1);
+                        int readState = cursor.intValue(3);
+                        item.outgoing = cursor.intValue(4) != 0;
+                        item.unread = (readState & 1) == 0;
+                        item.fromId = message.from_id != null ? DialogObject.getPeerDialogId(message.from_id) : (item.outgoing ? selfId : dialogId);
+                        if (item.fromId == 0) {
+                            item.fromId = item.outgoing ? selfId : dialogId;
+                        }
+                        item.text = message.message;
+                        item.mediaType = mcpMediaType(message);
+                        result.add(item);
+                    } catch (Exception ignored) {
+                    } finally {
+                        data.reuse();
+                    }
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(8, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return result;
+    }
+
+    private static String mcpMediaType(TLRPC.Message message) {
+        if (message.action != null) {
+            return "service";
+        }
+        if (message.media == null || message.media instanceof TLRPC.TL_messageMediaEmpty) {
+            return null;
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaPhoto) {
+            return "photo";
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaDocument) {
+            return "document";
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaGeo || message.media instanceof TLRPC.TL_messageMediaGeoLive) {
+            return "location";
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaContact) {
+            return "contact";
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaPoll) {
+            return "poll";
+        }
+        if (message.media instanceof TLRPC.TL_messageMediaDice) {
+            return "dice";
+        }
+        return "media";
+    }
+
     public Runnable getMessagesInternal(long dialogId, long mergeDialogId, int count, int max_id, int offset_date, int minDate, int classGuid, int load_type, int mode, long threadMessageId, int loadIndex, boolean processMessages, boolean isTopic, Timer loaderLogger) {
         TLRPC.TL_messages_messages res = new TLRPC.TL_messages_messages();
         long currentUserId = getUserConfig().clientUserId;
