@@ -9,13 +9,12 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 
 START=$(date +%s)
 ./gradlew :TMessagesProj_App:assembleAfatDebug \
-  -Pandroid.injected.build.abi=arm64-v8a \
   -PTGMCP_ARM64_ONLY \
   --build-cache \
   --console=plain "$@"
 END=$(date +%s)
 
-APK="TMessagesProj_App/build/intermediates/apk/afat/debug/app.apk"
+APK="TMessagesProj_App/build/outputs/apk/afat/debug/app.apk"
 echo "Build duration: $((END - START))s"
 if [ -f "$APK" ]; then
   ls -lh "$APK"

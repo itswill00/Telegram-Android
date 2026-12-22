@@ -51,7 +51,7 @@ Incremental arm64 debug build:
 JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
 CCACHE_DIR=/root/.cache/ccache CMAKE_BUILD_PARALLEL_LEVEL=2 \
 ./gradlew :TMessagesProj_App:assembleAfatDebug \
-  -Pandroid.injected.build.abi=arm64-v8a --build-cache --console=plain
+  -PTGMCP_ARM64_ONLY --build-cache --console=plain
 ```
 
 Configuration cache is intentionally disabled in `gradle.properties` because upstream `checkVisibility` reads `Task.project` at execution time.
