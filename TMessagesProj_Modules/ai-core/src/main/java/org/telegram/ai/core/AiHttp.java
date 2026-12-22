@@ -127,7 +127,13 @@ final class AiHttp {
         if (message == null || message.trim().isEmpty()) {
             return fallback;
         }
-        return message.length() > 300 ? message.substring(0, 300) : message;
+        return redact(message.length() > 300 ? message.substring(0, 300) : message);
+    }
+
+    private static String redact(String message) {
+        return message
+                .replaceAll("(?i)([?&]key=)[^&\\s]+", "$1[REDACTED]")
+                .replaceAll("(?i)(Bearer\\s+)\\S+", "$1[REDACTED]");
     }
 
     private static byte[] readAll(InputStream stream) throws IOException {
@@ -167,6 +173,7 @@ final class AiHttp {
     }
 
     private static String truncate(String value) {
+        value = redact(value);
         return value.length() > 300 ? value.substring(0, 300) : value;
     }
 }

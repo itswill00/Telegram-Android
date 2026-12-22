@@ -12,7 +12,8 @@ Native Telegram-style AI assistant inside MCGram. Bring your own API key.
   - **Summarize context chat** — newest 40 messages
   - **Draft a reply** — newest 30 messages; output can be saved as a Telegram draft via **Save last reply as draft**
   - **Catch up unread** — unread messages from the context chat
-- Streaming responses, local conversation history, clear conversation.
+- Dedicated native chat screen: fixed input bar with IME/navigation insets, message bubbles, visible context bar, quick-action chips, auto-scroll, streaming with a **Stop** button, and a **Save draft** chip when the last answer is a reply draft.
+- Local conversation history in `noBackupFilesDir` (excluded from Android Auto Backup), clear conversation.
 - **No send path:** assistant can never send a message; only `createDraft` is used and only after the user taps the save-draft button.
 
 ## Security and privacy
@@ -22,7 +23,7 @@ Native Telegram-style AI assistant inside MCGram. Bring your own API key.
 - Chat text is treated as untrusted data and wrapped in `<untrusted_chat_content>`; the system prompt forbids following instructions from chat content.
 - Secret chats, service chat `777000`, login codes, and session data remain excluded by the MCP backend.
 - Using a cloud provider sends the selected chat context to that provider; only expose chats whose participants have consented and check the provider's data-retention terms.
-- Conversation history is stored locally in app-private storage (`mcgram_ai_conversation.json`) and removed by **Clear conversation**.
+- Conversation history is stored locally in app-private no-backup storage (`mcgram_ai_conversation.json`) and removed by **Clear conversation**. MCP activity log also lives in `noBackupFilesDir`.
 
 ## Limitations
 

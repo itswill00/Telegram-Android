@@ -25,7 +25,8 @@ public final class McpRuntime {
         this.config = new McpConfigStore(appContext);
         this.tokens = new TokenStore(appContext);
         this.exposedChats = new ExposedChatsStore(appContext);
-        this.activityLog = new ActivityLogStore(appContext.getFilesDir());
+        // Keep the audit log out of Android Auto Backup / cloud backups.
+        this.activityLog = new ActivityLogStore(appContext.getNoBackupFilesDir());
         this.approvals = new ApprovalManager(appContext);
         this.serverController = new ServerController(this);
         createChannels();

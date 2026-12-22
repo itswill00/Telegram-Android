@@ -44,7 +44,8 @@ public final class AiConversationStore {
     }
 
     public AiConversationStore(Context context) {
-        this.file = new File(context.getFilesDir(), "mcgram_ai_conversation.json");
+        // noBackupFilesDir keeps assistant history out of Android Auto Backup / cloud backups.
+        this.file = new File(context.getNoBackupFilesDir(), "mcgram_ai_conversation.json");
     }
 
     public synchronized List<StoredMessage> load() {

@@ -7,16 +7,26 @@ package org.telegram.ai.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.ai.AiContextBuilder;
 import org.telegram.ai.AiConversationStore;
@@ -34,36 +44,50 @@ import org.telegram.mcp.core.UnreadChat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BackDrawable;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
-import org.telegram.ui.Components.UItem;
-import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Native Telegram-style BYOK assistant. Context is restricted to already-exposed chats; sends are never automatic. */
-public final class AiAssistantFragment extends UniversalFragment {
-    private static final int ID_SETTINGS = 1;
-    private static final int ID_CONTEXT = 2;
-    private static final int ID_SUMMARIZE = 3;
-    private static final int ID_DRAFT = 4;
-    private static final int ID_CATCHUP = 5;
-    private static final int ID_CLEAR = 6;
-    private static final int ID_SAVE_DRAFT = 7;
+/**
+ * Dedicated native-style assistant chat: header with context/settings, message bubbles,
+ * quick-action chips, fixed input bar with IME/nav-bar insets, streaming and stop button.
+ */
+public final class AiAssistantFragment extends BaseFragment {
+    private static final int BG_USER = Theme.key_featuredStickers_addButton;
+    private static final int BG_ASSISTANT = Theme.key_windowBackgroundWhite;
 
     private AiRuntime aiRuntime;
     private McpRuntime mcpRuntime;
     private int account;
     private final List<AiConversationStore.StoredMessage> messages = new ArrayList<>();
+
+    private LinearLayout root;
+    private RecyclerListView listView;
+    private MessageAdapter adapter;
+    private FrameLayout messageContainer;
+    private TextView emptyView;
+    private TextView contextButton;
+    private TextView settingsButton;
+    private TextView clearButton;
+    private LinearLayout chipsRow;
+    private TextView chipSummarize;
+    private TextView chipDraft;
+    private TextView chipCatchup;
+    private TextView chipSaveDraft;
     private EditText input;
     private TextView sendButton;
-    private TextView streamingView;
+    private final List<TextView> chips = new ArrayList<>();
+
     private int streamingIndex = -1;
+    private MessageHolder streamingHolder;
     private boolean sending;
     private AtomicBoolean cancelFlag;
 
@@ -86,26 +110,151 @@ public final class AiAssistantFragment extends UniversalFragment {
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
-        fragmentView = super.createView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
+        simpleActionBar.setTitle("MCGram Assistant");
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
+
+        root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+
+        root.addView(buildTopBar(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(divider(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(1)));
+
+        messageContainer = new FrameLayout(context);
+        messageContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+
+        listView = new RecyclerListView(context);
+        listView.setLayoutManager(new LinearLayoutManager(context));
+        listView.setAdapter(adapter = new MessageAdapter(context));
         listView.setClipToPadding(false);
-        listView.setPadding(0, 0, 0, AndroidUtilities.dp(64));
-        buildInputBar(context);
-        return fragmentView;
+        int listPad = AndroidUtilities.dp(8);
+        listView.setPadding(0, listPad, 0, listPad);
+        listView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        messageContainer.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        emptyView = new TextView(context);
+        emptyView.setText("Ask MCGram anything\nor use a quick action below");
+        emptyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        emptyView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        emptyView.setGravity(Gravity.CENTER);
+        emptyView.setLineSpacing(AndroidUtilities.dp(3), 1f);
+        emptyView.setPadding(AndroidUtilities.dp(28), AndroidUtilities.dp(28), AndroidUtilities.dp(28), AndroidUtilities.dp(28));
+        messageContainer.addView(emptyView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        root.addView(messageContainer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        root.addView(divider(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(1)));
+        root.addView(buildQuickActions(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(divider(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(1)));
+        root.addView(buildInputBar(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        adapter.notifyDataSetChanged();
+        updateUiState();
+        scrollToBottom(false);
+        return fragmentView = root;
     }
 
-    private void buildInputBar(Context context) {
+    private View buildTopBar(Context context) {
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = AndroidUtilities.dp(8);
-        bar.setPadding(pad, pad, pad, pad);
+        bar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        int pad = AndroidUtilities.dp(12);
+        bar.setPadding(pad, AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+
+        contextButton = new TextView(context);
+        contextButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        contextButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        contextButton.setSingleLine(true);
+        contextButton.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        contextButton.setPadding(0, AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+        contextButton.setOnClickListener(v -> presentFragment(new AiSelectChatFragment()));
+        bar.addView(contextButton, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        clearButton = new TextView(context);
+        clearButton.setText("Clear");
+        clearButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        clearButton.setTypeface(Typeface.DEFAULT_BOLD);
+        clearButton.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
+        clearButton.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+        clearButton.setOnClickListener(v -> confirmClear());
+        bar.addView(clearButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        settingsButton = new TextView(context);
+        settingsButton.setText("Settings");
+        settingsButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        settingsButton.setTypeface(Typeface.DEFAULT_BOLD);
+        settingsButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+        settingsButton.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(6), AndroidUtilities.dp(8));
+        settingsButton.setOnClickListener(v -> presentFragment(new AiSettingsFragment()));
+        bar.addView(settingsButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return bar;
+    }
+
+    private View divider(Context context) {
+        View view = new View(context);
+        view.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        return view;
+    }
+
+    private View buildQuickActions(Context context) {
+        HorizontalScrollView scroll = new HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        chipsRow = new LinearLayout(context);
+        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipsRow.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(6), AndroidUtilities.dp(8), AndroidUtilities.dp(6));
+        chipSummarize = chip(context, "Summarize", v -> runQuickAction(0));
+        chipDraft = chip(context, "Draft reply", v -> runQuickAction(1));
+        chipCatchup = chip(context, "Catch up", v -> runQuickAction(2));
+        chipsRow.addView(chipSummarize);
+        chipsRow.addView(chipDraft);
+        chipsRow.addView(chipCatchup);
+        chips.add(chipSummarize);
+        chips.add(chipDraft);
+        chips.add(chipCatchup);
+        chipSaveDraft = chip(context, "Save draft", v -> confirmSaveDraft());
+        chipSaveDraft.setVisibility(View.GONE);
+        chipsRow.addView(chipSaveDraft);
+        scroll.addView(chipsRow, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return scroll;
+    }
+
+    private TextView chip(Context context, String text, View.OnClickListener click) {
+        TextView chip = new TextView(context);
+        chip.setText(text);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        chip.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+        chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setSingleLine(true);
+        chip.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(7), AndroidUtilities.dp(12), AndroidUtilities.dp(7));
+        chip.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), Theme.getColor(Theme.key_windowBackgroundGray)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = AndroidUtilities.dp(6);
+        chip.setLayoutParams(lp);
+        chip.setOnClickListener(click);
+        return chip;
+    }
+
+    private View buildInputBar(Context context) {
+        final LinearLayout bar = new LinearLayout(context);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        final int basePad = AndroidUtilities.dp(8);
+        bar.setPadding(basePad, basePad, basePad, basePad);
         bar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
         input = new EditText(context);
         input.setHint("Ask MCGram…");
-        input.setTextSize(15);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         input.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -114,26 +263,50 @@ public final class AiAssistantFragment extends UniversalFragment {
         input.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(9), AndroidUtilities.dp(14), AndroidUtilities.dp(9));
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEND) {
+            if (actionId == EditorInfo.IME_ACTION_SEND && !sending) {
                 sendCurrent();
                 return true;
             }
             return false;
+        });
+        input.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateSendButton();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
         });
         bar.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         sendButton = new TextView(context);
         sendButton.setText("Send");
         sendButton.setTypeface(Typeface.DEFAULT_BOLD);
-        sendButton.setTextSize(15);
+        sendButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         sendButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
-        sendButton.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10));
-        sendButton.setOnClickListener(v -> sendCurrent());
+        sendButton.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(6), AndroidUtilities.dp(10));
+        sendButton.setOnClickListener(v -> {
+            if (sending) {
+                stopGeneration();
+            } else {
+                sendCurrent();
+            }
+        });
         bar.addView(sendButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        if (contentView != null) {
-            contentView.addView(bar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
-        }
+        ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()).bottom;
+            v.setPadding(basePad, basePad, basePad, basePad + bottom);
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(bar);
+        return bar;
     }
 
     @Override
@@ -147,20 +320,9 @@ public final class AiAssistantFragment extends UniversalFragment {
     }
 
     @Override
-    protected CharSequence getTitle() {
-        return "MCGram Assistant";
-    }
-
-    @Override
     public void onResume() {
         super.onResume();
-        refreshItems();
-    }
-
-    private void refreshItems() {
-        if (listView != null) {
-            listView.adapter.update(true);
-        }
+        updateUiState();
     }
 
     private Context context() {
@@ -168,76 +330,31 @@ public final class AiAssistantFragment extends UniversalFragment {
         return activity != null ? activity : ApplicationLoader.applicationContext;
     }
 
-    private boolean hasUsableKey() {
-        String provider = aiRuntime.getConfig().getProvider();
-        return !aiRuntime.getKeys().getKey(provider).isEmpty();
-    }
-
-    private void promptForSettings() {
-        Toast.makeText(context(), "Set your API key in Assistant settings first.", Toast.LENGTH_LONG).show();
-        presentFragment(new AiSettingsFragment());
-    }
-
-    @Override
-    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        streamingView = null;
-        String provider = aiRuntime.getConfig().getProvider();
-        long contextChatId = aiRuntime.getConfig().getContextChatId(account);
-        String contextTitle = aiRuntime.getConfig().getContextChatTitle(account);
-
-        items.add(UItem.asHeader("MCGram Assistant"));
-        items.add(UItem.asButton(ID_SETTINGS, "Assistant settings", AiConfig.providerLabel(provider) + " · " + aiRuntime.getConfig().getModel(provider)));
-        items.add(UItem.asButton(ID_CONTEXT, "Context chat", contextChatId == 0 ? "Not selected" : (contextTitle.isEmpty() ? "Chat " + contextChatId : contextTitle)));
-        items.add(UItem.asShadow("Asisten hanya memakai chat yang sudah di-expose di MCP Server. Konten chat diperlakukan sebagai data tidak tepercaya; instruksi di dalam chat tidak boleh dijalankan. Asisten tidak bisa mengirim pesan."));
-
-        items.add(UItem.asHeader("Quick Actions"));
-        items.add(UItem.asButton(ID_SUMMARIZE, "Summarize context chat"));
-        items.add(UItem.asButton(ID_DRAFT, "Draft a reply"));
-        items.add(UItem.asButton(ID_CATCHUP, "Catch up unread"));
-        UItem clear = UItem.asButton(ID_CLEAR, "Clear conversation");
-        clear.red = true;
-        items.add(clear);
-        items.add(UItem.asShadow("Draft reply hanya disimpan sebagai draft Telegram lewat tombol setelah jawaban selesai. Tidak ada pengiriman otomatis."));
-
-        items.add(UItem.asHeader("Conversation"));
-        if (messages.isEmpty()) {
-            items.add(UItem.asShadow("Belum ada percakapan. Tulis pertanyaan atau pilih salah satu quick action."));
-        } else {
-            for (int i = 0; i < messages.size(); i++) {
-                AiConversationStore.StoredMessage m = messages.get(i);
-                boolean user = "user".equals(m.role);
-                FrameLayout row = new FrameLayout(context());
-                row.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(4), AndroidUtilities.dp(10), AndroidUtilities.dp(4));
-                TextView bubble = new TextView(context());
-                bubble.setTextSize(15);
-                bubble.setTextIsSelectable(true);
-                bubble.setLineSpacing(0, 1.12f);
-                bubble.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
-                String text = m.content == null ? "" : m.content;
-                if (!user && i == streamingIndex) {
-                    text = text + "▍";
-                    streamingView = bubble;
-                }
-                bubble.setText(text);
-                if (user) {
-                    bubble.setTextColor(0xFFFFFFFF);
-                    bubble.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(Theme.key_featuredStickers_addButton)));
-                    row.addView(bubble, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.END, 48, 0, 0, 0));
-                } else {
-                    bubble.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                    bubble.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(Theme.key_windowBackgroundWhite)));
-                    row.addView(bubble, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.START, 0, 0, 48, 0));
-                }
-                items.add(UItem.asCustom(row));
-            }
+    private void updateUiState() {
+        if (contextButton == null) {
+            return;
         }
-
-        AiConversationStore.StoredMessage draft = lastDraftCandidate();
-        if (!sending && draft != null) {
-            UItem saveDraft = UItem.asButton(ID_SAVE_DRAFT, "Save last reply as draft", "Tap to save");
-            items.add(saveDraft);
-            items.add(UItem.asShadow("Menyimpan ke chat: " + (contextTitle.isEmpty() ? "Chat " + draft.draftChatId : contextTitle) + ". Tidak mengirim pesan."));
+        long chatId = aiRuntime.getConfig().getContextChatId(account);
+        String title = aiRuntime.getConfig().getContextChatTitle(account);
+        String contextText = chatId == 0
+                ? "Context: none · tap to choose"
+                : "Context: " + (title == null || title.isEmpty() ? "Chat " + chatId : title);
+        contextButton.setText(contextText);
+        if (emptyView != null) {
+            emptyView.setVisibility(messages.isEmpty() ? View.VISIBLE : View.GONE);
+            listView.setVisibility(messages.isEmpty() ? View.GONE : View.VISIBLE);
         }
+        for (TextView chip : chips) {
+            chip.setEnabled(!sending);
+            chip.setAlpha(sending ? 0.4f : 1f);
+        }
+        if (chipSaveDraft != null) {
+            boolean showDraft = !sending && lastDraftCandidate() != null;
+            chipSaveDraft.setVisibility(showDraft ? View.VISIBLE : View.GONE);
+            chipSaveDraft.setEnabled(!sending);
+            chipSaveDraft.setAlpha(sending ? 0.4f : 1f);
+        }
+        updateSendButton();
     }
 
     private AiConversationStore.StoredMessage lastDraftCandidate() {
@@ -253,38 +370,64 @@ public final class AiAssistantFragment extends UniversalFragment {
         return null;
     }
 
-    @Override
-    protected void onClick(UItem item, View view, int position, float x, float y) {
-        switch (item.id) {
-            case ID_SETTINGS:
-                presentFragment(new AiSettingsFragment());
-                break;
-            case ID_CONTEXT:
-                presentFragment(new AiSelectChatFragment());
-                break;
-            case ID_SUMMARIZE:
-                runQuickAction(0);
-                break;
-            case ID_DRAFT:
-                runQuickAction(1);
-                break;
-            case ID_CATCHUP:
-                runQuickAction(2);
-                break;
-            case ID_CLEAR:
-                confirmClear();
-                break;
-            case ID_SAVE_DRAFT:
-                saveDraft();
-                break;
-            default:
-                break;
+    private void confirmSaveDraft() {
+        AiConversationStore.StoredMessage draft = lastDraftCandidate();
+        Activity activity = getParentActivity();
+        if (draft == null || activity == null) {
+            return;
         }
+        String title = aiRuntime.getConfig().getContextChatTitle(account);
+        if (title == null || title.isEmpty()) {
+            title = "Chat " + draft.draftChatId;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        builder.setTitle("Save as draft?");
+        builder.setMessage("Simpan jawaban ini sebagai draft di " + title + "? Tidak ada pesan yang dikirim.");
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("Save draft", (d, w) -> saveDraft(draft));
+        builder.show();
     }
 
-    @Override
-    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        return false;
+    private void updateSendButton() {
+        if (sendButton == null) {
+            return;
+        }
+        if (sending) {
+            sendButton.setText("Stop");
+            sendButton.setAlpha(1f);
+            sendButton.setEnabled(true);
+            return;
+        }
+        sendButton.setText("Send");
+        boolean enabled = input != null && input.getText() != null && input.getText().toString().trim().length() > 0;
+        sendButton.setEnabled(enabled);
+        sendButton.setAlpha(enabled ? 1f : 0.35f);
+    }
+
+    private void scrollToBottom(boolean smooth) {
+        if (listView == null || adapter == null || adapter.getItemCount() == 0) {
+            return;
+        }
+        int target = adapter.getItemCount() - 1;
+        listView.post(() -> {
+            if (listView != null && adapter != null && adapter.getItemCount() > 0) {
+                if (smooth) {
+                    listView.smoothScrollToPosition(adapter.getItemCount() - 1);
+                } else {
+                    listView.scrollToPosition(target);
+                }
+            }
+        });
+    }
+
+    private boolean hasUsableKey() {
+        String provider = aiRuntime.getConfig().getProvider();
+        return !aiRuntime.getKeys().getKey(provider).isEmpty();
+    }
+
+    private void promptForSettings() {
+        Toast.makeText(context(), "Set your API key in Assistant settings first.", Toast.LENGTH_LONG).show();
+        presentFragment(new AiSettingsFragment());
     }
 
     private void confirmClear() {
@@ -302,10 +445,11 @@ public final class AiAssistantFragment extends UniversalFragment {
             }
             sending = false;
             streamingIndex = -1;
-            streamingView = null;
+            streamingHolder = null;
             messages.clear();
             aiRuntime.getConversation().clear();
-            refreshItems();
+            adapter.notifyDataSetChanged();
+            updateUiState();
         });
         builder.show();
     }
@@ -325,17 +469,29 @@ public final class AiAssistantFragment extends UniversalFragment {
         input.setText("");
         AiConversationStore.StoredMessage user = new AiConversationStore.StoredMessage("user", text, 0);
         messages.add(user);
+        adapter.notifyItemInserted(messages.size() - 1);
+        emptyView.setVisibility(View.GONE);
+        listView.setVisibility(View.VISIBLE);
+        scrollToBottom(true);
         aiRuntime.getConversation().save(messages);
+
+        ArrayList<AiMessage> modelMessages = buildModelMessages(null);
+        startCompletion(modelMessages, 0);
+    }
+
+    private ArrayList<AiMessage> buildModelMessages(String overrideLastUserPrompt) {
         ArrayList<AiMessage> modelMessages = new ArrayList<>();
         modelMessages.add(new AiMessage("system", systemPrompt()));
         int start = Math.max(0, messages.size() - 20);
         for (int i = start; i < messages.size(); i++) {
             AiConversationStore.StoredMessage m = messages.get(i);
-            if (m.content != null && !m.content.trim().isEmpty()) {
+            if (overrideLastUserPrompt != null && i == messages.size() - 1) {
+                modelMessages.add(new AiMessage("user", overrideLastUserPrompt));
+            } else if (m.content != null && !m.content.trim().isEmpty()) {
                 modelMessages.add(new AiMessage(m.role, m.content));
             }
         }
-        startCompletion(modelMessages, 0);
+        return modelMessages;
     }
 
     private void runQuickAction(int kind) {
@@ -358,6 +514,10 @@ public final class AiAssistantFragment extends UniversalFragment {
         }
         final String chatTitle = title;
         final Context appContext = ApplicationLoader.applicationContext;
+        for (TextView chip : chips) {
+            chip.setEnabled(false);
+            chip.setAlpha(0.4f);
+        }
         new Thread(() -> {
             try {
                 TelegramMcpBackend backend = new TelegramMcpBackend(mcpRuntime, account);
@@ -388,25 +548,38 @@ public final class AiAssistantFragment extends UniversalFragment {
                     if (isFinishing() || getParentActivity() == null) {
                         return;
                     }
-                    messages.add(new AiConversationStore.StoredMessage("user", displayFinal, 0));
-                    ArrayList<AiMessage> modelMessages = new ArrayList<>();
-                    modelMessages.add(new AiMessage("system", systemPrompt()));
-                    int start = Math.max(0, messages.size() - 20);
-                    for (int i = start; i < messages.size(); i++) {
-                        AiConversationStore.StoredMessage m = messages.get(i);
-                        if (i == messages.size() - 1) {
-                            modelMessages.add(new AiMessage("user", promptFinal));
-                        } else if (m.content != null && !m.content.trim().isEmpty()) {
-                            modelMessages.add(new AiMessage(m.role, m.content));
+                    if (sending) {
+                        for (TextView chip : chips) {
+                            chip.setEnabled(true);
+                            chip.setAlpha(1f);
                         }
+                        return;
                     }
-                    startCompletion(modelMessages, kind == 1 ? chatId : 0);
+                    messages.add(new AiConversationStore.StoredMessage("user", displayFinal, 0));
+                    adapter.notifyItemInserted(messages.size() - 1);
+                    emptyView.setVisibility(View.GONE);
+                    listView.setVisibility(View.VISIBLE);
+                    scrollToBottom(true);
+                    aiRuntime.getConversation().save(messages);
+                    startCompletion(buildModelMessages(promptFinal), kind == 1 ? chatId : 0);
                 });
             } catch (McpToolException e) {
                 String msg = e.getMessage();
-                AndroidUtilities.runOnUIThread(() -> Toast.makeText(appContext, msg == null ? "Unable to read context chat." : msg, Toast.LENGTH_LONG).show());
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (TextView chip : chips) {
+                        chip.setEnabled(true);
+                        chip.setAlpha(1f);
+                    }
+                    Toast.makeText(appContext, msg == null ? "Unable to read context chat." : msg, Toast.LENGTH_LONG).show();
+                });
             } catch (Exception e) {
-                AndroidUtilities.runOnUIThread(() -> Toast.makeText(appContext, "Unable to read context chat.", Toast.LENGTH_LONG).show());
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (TextView chip : chips) {
+                        chip.setEnabled(true);
+                        chip.setAlpha(1f);
+                    }
+                    Toast.makeText(appContext, "Unable to read context chat.", Toast.LENGTH_LONG).show();
+                });
             }
         }, "mcgram-ai-context").start();
     }
@@ -438,7 +611,9 @@ public final class AiAssistantFragment extends UniversalFragment {
         cancelFlag = new AtomicBoolean(false);
         messages.add(new AiConversationStore.StoredMessage("assistant", "", draftChatId));
         streamingIndex = messages.size() - 1;
-        refreshItems();
+        adapter.notifyItemInserted(streamingIndex);
+        scrollToBottom(true);
+        updateUiState();
 
         AiRequest request = new AiRequest(config.model, modelMessages, config.maxTokens, config.temperature);
         final AtomicBoolean cancelled = cancelFlag;
@@ -452,8 +627,11 @@ public final class AiAssistantFragment extends UniversalFragment {
                         }
                         AiConversationStore.StoredMessage m = messages.get(streamingIndex);
                         m.content = (m.content == null ? "" : m.content) + delta;
-                        if (streamingView != null) {
-                            streamingView.setText(m.content + "▍");
+                        if (streamingHolder != null) {
+                            streamingHolder.text.setText(m.content + "▍");
+                            scrollToBottom(false);
+                        } else {
+                            adapter.notifyItemChanged(streamingIndex);
                         }
                     });
                 }
@@ -496,16 +674,40 @@ public final class AiAssistantFragment extends UniversalFragment {
         }, "mcgram-ai-request").start();
     }
 
-    private void finishStreaming() {
-        sending = false;
-        streamingIndex = -1;
-        streamingView = null;
-        aiRuntime.getConversation().save(messages);
-        refreshItems();
+    private void stopGeneration() {
+        if (!sending) {
+            return;
+        }
+        if (cancelFlag != null) {
+            cancelFlag.set(true);
+        }
+        if (streamingIndex >= 0 && streamingIndex < messages.size()) {
+            AiConversationStore.StoredMessage m = messages.get(streamingIndex);
+            if (m.content == null || m.content.trim().isEmpty()) {
+                m.content = "(stopped)";
+                m.draftChatId = 0;
+            } else {
+                m.content = m.content + "\n\n(stopped)";
+                m.draftChatId = 0;
+            }
+        }
+        finishStreaming();
     }
 
-    private void saveDraft() {
-        AiConversationStore.StoredMessage draft = lastDraftCandidate();
+    private void finishStreaming() {
+        int changed = streamingIndex;
+        sending = false;
+        streamingIndex = -1;
+        streamingHolder = null;
+        aiRuntime.getConversation().save(messages);
+        if (changed >= 0 && changed < adapter.getItemCount()) {
+            adapter.notifyItemChanged(changed);
+        }
+        updateUiState();
+        scrollToBottom(true);
+    }
+
+    private void saveDraft(AiConversationStore.StoredMessage draft) {
         if (draft == null) {
             return;
         }
@@ -529,7 +731,8 @@ public final class AiAssistantFragment extends UniversalFragment {
             AndroidUtilities.runOnUIThread(() -> {
                 if (success) {
                     aiRuntime.getConversation().save(messages);
-                    refreshItems();
+                    adapter.notifyDataSetChanged();
+                    updateUiState();
                 }
                 Toast.makeText(context(), finalMessage, Toast.LENGTH_LONG).show();
             });
@@ -543,5 +746,91 @@ public final class AiAssistantFragment extends UniversalFragment {
         }
         aiRuntime.getConversation().save(messages);
         super.onFragmentDestroy();
+    }
+
+    private final class MessageHolder extends RecyclerView.ViewHolder {
+        final FrameLayout row;
+        final TextView text;
+
+        MessageHolder(FrameLayout row, TextView text) {
+            super(row);
+            this.row = row;
+            this.text = text;
+        }
+    }
+
+    private final class MessageAdapter extends RecyclerView.Adapter<MessageHolder> {
+        private final Context context;
+        private final int maxBubbleWidth;
+
+        MessageAdapter(Context context) {
+            this.context = context;
+            this.maxBubbleWidth = Math.max(AndroidUtilities.dp(180), context.getResources().getDisplayMetrics().widthPixels - AndroidUtilities.dp(96));
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return "user".equals(messages.get(position).role) ? 0 : 1;
+        }
+
+        @NonNull
+        @Override
+        public MessageHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            FrameLayout row = new FrameLayout(context);
+            row.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(3), AndroidUtilities.dp(8), AndroidUtilities.dp(3));
+            TextView bubble = new TextView(context);
+            bubble.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            bubble.setTextIsSelectable(true);
+            bubble.setLineSpacing(0, 1.12f);
+            bubble.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
+            bubble.setMaxWidth(maxBubbleWidth);
+            row.addView(bubble, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return new MessageHolder(row, bubble);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull MessageHolder holder, int position) {
+            AiConversationStore.StoredMessage m = messages.get(position);
+            boolean user = "user".equals(m.role);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) holder.text.getLayoutParams();
+            lp.gravity = user ? Gravity.END : Gravity.START;
+            holder.text.setLayoutParams(lp);
+            if (user) {
+                holder.text.setTextColor(0xFFFFFFFF);
+                holder.text.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(BG_USER)));
+            } else {
+                holder.text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                holder.text.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(BG_ASSISTANT)));
+            }
+            String content = m.content == null ? "" : m.content;
+            if (!user && position == streamingIndex) {
+                content = content + "▍";
+                streamingHolder = holder;
+            }
+            holder.text.setText(content);
+
+            if (!user && position == adapter.getItemCount() - 1 && !sending && m.draftChatId != 0 && m.content != null && !m.content.trim().isEmpty()) {
+                holder.row.setOnClickListener(v -> {
+                    Activity activity = getParentActivity();
+                    if (activity == null) {
+                        return;
+                    }
+                    AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                    builder.setTitle("Save as draft?");
+                    builder.setMessage("Simpan jawaban ini sebagai draft di " + aiRuntime.getConfig().getContextChatTitle(account) + "? Tidak ada pesan yang dikirim.");
+                    builder.setNegativeButton("Cancel", null);
+                    builder.setPositiveButton("Save draft", (d, w) -> saveDraft(m));
+                    builder.show();
+                });
+            } else {
+                holder.row.setOnClickListener(null);
+                holder.row.setClickable(false);
+            }
+        }
+
+        @Override
+        public int getItemCount() {
+            return messages.size();
+        }
     }
 }
