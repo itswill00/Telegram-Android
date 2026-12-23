@@ -60,7 +60,7 @@ public final class McpLogFragment extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "MCP Activity";
+        return "MCGram MCP Activity";
     }
 
     @Override

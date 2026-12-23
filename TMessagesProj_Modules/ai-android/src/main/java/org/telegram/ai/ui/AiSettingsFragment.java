@@ -76,7 +76,7 @@ public final class AiSettingsFragment extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "Assistant Settings";
+        return "MCGram Assistant";
     }
 
     @Override
@@ -96,7 +96,7 @@ public final class AiSettingsFragment extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         String provider = runtime.getConfig().getProvider();
-        items.add(UItem.asHeader("BYOK Provider"));
+        items.add(UItem.asHeader("MCGram Assistant · BYOK"));
         items.add(UItem.asRadio(ID_PROVIDER_OPENAI, "OpenAI-compatible").setChecked(AiConfig.PROVIDER_OPENAI.equals(provider)));
         items.add(UItem.asRadio(ID_PROVIDER_ANTHROPIC, "Anthropic").setChecked(AiConfig.PROVIDER_ANTHROPIC.equals(provider)));
         items.add(UItem.asRadio(ID_PROVIDER_GEMINI, "Google Gemini").setChecked(AiConfig.PROVIDER_GEMINI.equals(provider)));

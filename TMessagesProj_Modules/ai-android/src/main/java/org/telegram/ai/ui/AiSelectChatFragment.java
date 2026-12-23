@@ -67,7 +67,7 @@ public final class AiSelectChatFragment extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "Context Chat";
+        return "Assistant Context";
     }
 
     private void loadChats() {
@@ -96,7 +96,7 @@ public final class AiSelectChatFragment extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         long selected = aiRuntime.getConfig().getContextChatId(account);
-        items.add(UItem.asHeader("Context Chat"));
+        items.add(UItem.asHeader("MCGram Assistant · Context"));
         items.add(UItem.asShadow("Hanya chat yang sudah kamu expose di MCP Server yang bisa dipakai sebagai konteks asisten. Default: tanpa chat."));
         if (loadError != null) {
             items.add(UItem.asShadow(loadError));

@@ -17,7 +17,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:label="Approve MCP message"
+            android:label="MCGram · Approve send"
             android:theme="@style/Theme.TMessages.TransparentWithAlerts" />
 
         <service

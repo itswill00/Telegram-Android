@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.IBinder;
 
 import org.telegram.mcp.McpConfigStore;
+import org.telegram.mcp.R;
 import org.telegram.mcp.McpConstants;
 import org.telegram.mcp.McpRuntime;
 import org.telegram.mcp.ServerController;
@@ -80,8 +81,8 @@ public final class McpServerService extends Service {
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel channel = new NotificationChannel(McpConstants.CHANNEL_SERVER, "MCP server status", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shows while the local MCP server is running");
+            NotificationChannel channel = new NotificationChannel(McpConstants.CHANNEL_SERVER, "MCGram MCP server", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Shows while MCGram's local MCP server is running");
             if (nm != null) {
                 nm.createNotificationChannel(channel);
             }
@@ -93,8 +94,8 @@ public final class McpServerService extends Service {
         PendingIntent openIntent = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent stop = new Intent(this, McpServerService.class).setAction(ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(this, 2, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        builder.setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle("MCP server running")
+        builder.setSmallIcon(R.drawable.ic_stat_mcgram)
+                .setContentTitle("MCGram MCP server running")
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(bigText == null ? text : bigText))
                 .setContentIntent(openIntent)

@@ -96,7 +96,7 @@ public final class McpChatsFragment extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        items.add(UItem.asHeader("Exposure"));
+        items.add(UItem.asHeader("MCGram MCP · Exposure"));
         items.add(UItem.asShadow("No chats are exposed by default. Only checked chats can be read, drafted into, or (after phone approval) sent to by MCP. Secret chats, service chat 777000, login codes, and session data are never listed or exposed. Expose only chats whose participants have consented."));
         if (loadError != null) {
             items.add(UItem.asShadow(loadError));

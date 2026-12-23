@@ -111,16 +111,16 @@ public final class ApprovalManager {
         PendingIntent pendingIntent = PendingIntent.getActivity(context, approval.notificationId, intent, flags);
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(McpConstants.CHANNEL_APPROVAL, "MCP send approvals", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Requests to send a message from the MCP server");
+            NotificationChannel channel = new NotificationChannel(McpConstants.CHANNEL_APPROVAL, "MCGram send approvals", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("MCGram MCP requests to send a message");
             channel.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
             notificationManager.createNotificationChannel(channel);
             builder = new Notification.Builder(context, McpConstants.CHANNEL_APPROVAL);
         } else {
             builder = new Notification.Builder(context);
         }
-        builder.setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle("Approve MCP message?")
+        builder.setSmallIcon(R.drawable.ic_stat_mcgram)
+                .setContentTitle("MCGram: approve send?")
                 .setContentText("Tap to review the chat and exact text")
                 .setVisibility(Notification.VISIBILITY_SECRET)
                 .setAutoCancel(true)

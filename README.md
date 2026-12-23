@@ -1,4 +1,30 @@
-## Telegram messenger for Android
+# MCGram
+
+**MCGram** is an unofficial, personal fork of Telegram for Android with two built-in features:
+
+- **MCGram MCP Server** — an off-by-default local **MCP 2026-07-28** server (localhost or Tailscale-only) that exposes only explicitly selected chats, saves drafts, and requires on-phone approval for every send.
+- **MCGram Assistant** — a native BYOK AI assistant (OpenAI-compatible, Anthropic, Gemini) with context limited to MCP-exposed chats, streaming replies, quick actions, and draft-only output.
+
+MCGram is not affiliated with or endorsed by Telegram. It uses its own launcher icon, in-app branding, and product name; Telegram's name is used only to describe the underlying service and API.
+
+- MCP details: [`docs/mcp/README.md`](docs/mcp/README.md)
+- Assistant details: [`docs/ai/README.md`](docs/ai/README.md)
+- Engineering decisions: [`DECISIONS.md`](DECISIONS.md)
+
+Incremental arm64 debug build (after configuring untracked `local.properties`):
+
+```bash
+JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
+CCACHE_DIR=/root/.cache/ccache CMAKE_BUILD_PARALLEL_LEVEL=2 \
+./gradlew :TMessagesProj_App:assembleAfatDebug \
+  -PTGMCP_ARM64_ONLY --build-cache --console=plain
+```
+
+The debug APK is written to `TMessagesProj_App/build/outputs/apk/afat/debug/app.apk`.
+
+---
+
+## Telegram messenger for Android (upstream)
 
 [Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
 This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="AppName">MCGram</string>
+    <string name="AppNameBeta">MCGram Beta</string>
+    <string name="TelegramVersion">MCGram %1$s · Unofficial Telegram client</string>
+</resources>

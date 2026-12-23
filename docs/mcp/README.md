@@ -1,6 +1,6 @@
-# Unofficial Telegram MCP
+# MCGram MCP Server
 
-Built-in, local **MCP 2026-07-28** server for this personal Telegram Android fork. It lets a locally configured AI client read only the chats you explicitly expose, save drafts, and send a message only after you approve that exact message on the phone.
+Built-in, local **MCP 2026-07-28** server inside **MCGram**, an unofficial Telegram Android fork with in-app MCGram branding. It lets a locally configured AI client read only the chats you explicitly expose, save drafts, and send a message only after you approve that exact message on the phone.
 
 ## Security model
 
@@ -65,8 +65,8 @@ Module tests (pure JVM, fast):
 ## Using
 
 1. Install the APK (`io.github.itswill00.tgmcp.beta` for debug builds) and log in.
-2. Open **Settings → MCP Server**.
-3. Tap **Enable MCP server** (choose loopback or Tailscale-only), then **Choose exposed chats** and opt in specific chats.
+2. Open **Settings → MCGram MCP Server**.
+3. Tap **Enable MCP server** (choose loopback or Tailscale-only), then **Exposed chats** and opt in specific chats.
 4. Copy the bearer token and configure your MCP client with:
    - URL: `http://127.0.0.1:8765/mcp` (or the Tailscale URL shown in the app)
    - Header: `Authorization: Bearer <token>`

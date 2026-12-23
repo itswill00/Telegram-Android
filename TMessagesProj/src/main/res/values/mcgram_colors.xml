@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mcgram_coral">#FFFF7A66</color>
+    <color name="mcgram_coral_deep">#FFC9432E</color>
+    <color name="mcgram_coral_soft">#1FFF7A66</color>
+    <color name="mcgram_teal">#FF0B2F2C</color>
+    <color name="mcgram_mint">#FF2DD4BF</color>
+</resources>

@@ -28,10 +28,17 @@ public final class AiConversationStore {
     private static final Type LIST_TYPE = new TypeToken<List<StoredMessage>>() { }.getType();
     private final File file;
 
+    public static final int ACTION_NONE = -99;
+    public static final int ACTION_SUMMARIZE = 0;
+    public static final int ACTION_DRAFT = 1;
+    public static final int ACTION_CATCHUP = 2;
+
     public static final class StoredMessage {
         public String role;
         public String content;
         public long draftChatId;
+        public int actionKind = ACTION_NONE;
+        public long actionChatId;
 
         public StoredMessage() {
         }
@@ -40,6 +47,14 @@ public final class AiConversationStore {
             this.role = role;
             this.content = content;
             this.draftChatId = draftChatId;
+        }
+
+        public StoredMessage(String role, String content, long draftChatId, int actionKind, long actionChatId) {
+            this.role = role;
+            this.content = content;
+            this.draftChatId = draftChatId;
+            this.actionKind = actionKind;
+            this.actionChatId = actionChatId;
         }
     }
 

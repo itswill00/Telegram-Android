@@ -12,7 +12,8 @@ Native Telegram-style AI assistant inside MCGram. Bring your own API key.
   - **Summarize context chat** — newest 40 messages
   - **Draft a reply** — newest 30 messages; output can be saved as a Telegram draft via **Save last reply as draft**
   - **Catch up unread** — unread messages from the context chat
-- Dedicated native chat screen: fixed input bar with IME/navigation insets, message bubbles, visible context bar, quick-action chips, auto-scroll, streaming with a **Stop** button, and a **Save draft** chip when the last answer is a reply draft.
+- Dedicated native chat screen in MCGram coral/teal branding: brand mark empty state, fixed input bar with IME/navigation insets, message bubbles, visible context bar, quick-action chips, auto-scroll, streaming with a **Stop** button, **Regenerate**, markdown rendering (bold, inline code, fenced code), long-press to copy a bubble, and a **Save draft** chip when the last answer is a reply draft.
+- Normal chat messages automatically include a fresh snapshot of the selected exposed chat (newest 25 messages) wrapped as untrusted context; quick actions embed their own bounded snapshot.
 - Local conversation history in `noBackupFilesDir` (excluded from Android Auto Backup), clear conversation.
 - **No send path:** assistant can never send a message; only `createDraft` is used and only after the user taps the save-draft button.
 
@@ -27,6 +28,6 @@ Native Telegram-style AI assistant inside MCGram. Bring your own API key.
 
 ## Limitations
 
-- Assistant actions are explicit quick actions; automatic model-driven tool calling is not implemented yet.
+- Assistant actions are explicit quick actions or plain chat with optional selected-chat context; automatic model-driven tool calling is not implemented yet.
 - Conversation history sent to the model is limited to the newest 20 stored messages and context to the newest 40 chat messages (bounded by character limits).
 - No image/audio/voice input yet.

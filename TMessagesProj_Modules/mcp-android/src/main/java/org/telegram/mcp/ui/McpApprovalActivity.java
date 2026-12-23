@@ -35,11 +35,11 @@ public final class McpApprovalActivity extends Activity {
             finish();
             return;
         }
-        String message = "Chat: " + approval.chatTitle + "  (ID " + approval.chatId + ")\n\n"
+        String message = "MCGram MCP wants to send this message.\n\nChat: " + approval.chatTitle + "  (ID " + approval.chatId + ")\n\n"
                 + approval.text
                 + "\n\nNothing is sent unless you tap Approve & send. This request expires after 2 minutes and is valid once.";
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Approve MCP message?");
+        builder.setTitle("MCGram: approve send?");
         builder.setMessage(message);
         builder.setNegativeButton("Deny", (d, which) -> resolve(false));
         builder.setPositiveButton("Approve & send", (d, which) -> resolve(true));

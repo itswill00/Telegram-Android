@@ -81,7 +81,7 @@ public final class McpSettingsFragment extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "MCP Server";
+        return "MCGram MCP";
     }
 
     @Override
@@ -138,7 +138,8 @@ public final class McpSettingsFragment extends UniversalFragment {
             }
         }
 
-        items.add(UItem.asHeader("MCP Server"));
+        items.add(UItem.asHeader("MCGram MCP Server"));
+        items.add(UItem.asShadow("Local Model Context Protocol server for your own AI clients. Off by default and reachable only from localhost or Tailscale."));
         items.add(UItem.asSwitch(ID_TOGGLE, "Enable MCP server").setChecked(enabled));
         items.add(UItem.asShadow(statusText.toString()));
 
@@ -213,7 +214,7 @@ public final class McpSettingsFragment extends UniversalFragment {
     private void enableServer() {
         int account = UserConfig.selectedAccount;
         if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || UserConfig.getInstance(account).getClientUserId() == 0) {
-            Toast.makeText(context(), "Log in to Telegram on this account first.", Toast.LENGTH_LONG).show();
+            Toast.makeText(context(), "Log in to your Telegram account first.", Toast.LENGTH_LONG).show();
             return;
         }
         McpConfigStore config = runtime.getConfig();
@@ -288,7 +289,7 @@ public final class McpSettingsFragment extends UniversalFragment {
         container.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
         container.addView(edit, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle("MCP server port");
+        builder.setTitle("MCGram MCP port");
         builder.setMessage("Choose a port between 1024 and 65535.");
         builder.setView(container);
         builder.setNegativeButton("Cancel", null);
