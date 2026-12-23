@@ -23,7 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.core.view.ViewCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -43,13 +43,12 @@ import org.telegram.mcp.core.MessageInfo;
 import org.telegram.mcp.core.UnreadChat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
 import java.util.ArrayList;
@@ -82,6 +81,8 @@ public final class AiAssistantFragment extends BaseFragment {
     private TextView chipDraft;
     private TextView chipCatchup;
     private TextView chipSaveDraft;
+    private LinearLayout inputBar;
+    private int inputBasePad;
     private EditText input;
     private TextView sendButton;
     private final List<TextView> chips = new ArrayList<>();
@@ -90,11 +91,6 @@ public final class AiAssistantFragment extends BaseFragment {
     private MessageHolder streamingHolder;
     private boolean sending;
     private AtomicBoolean cancelFlag;
-
-    @Override
-    protected boolean useSimpleActionBar() {
-        return true;
-    }
 
     @Override
     public boolean onFragmentCreate() {
@@ -110,9 +106,9 @@ public final class AiAssistantFragment extends BaseFragment {
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
-        simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-        simpleActionBar.setTitle("MCGram Assistant");
-        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        actionBar.setTitle("MCGram Assistant");
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -246,9 +242,11 @@ public final class AiAssistantFragment extends BaseFragment {
 
     private View buildInputBar(Context context) {
         final LinearLayout bar = new LinearLayout(context);
+        inputBar = bar;
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         final int basePad = AndroidUtilities.dp(8);
+        inputBasePad = basePad;
         bar.setPadding(basePad, basePad, basePad, basePad);
         bar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
@@ -299,24 +297,32 @@ public final class AiAssistantFragment extends BaseFragment {
             }
         });
         bar.addView(sendButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
-            int bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()).bottom;
-            v.setPadding(basePad, basePad, basePad, basePad + bottom);
-            return insets;
-        });
-        ViewCompat.requestApplyInsets(bar);
         return bar;
-    }
-
-    @Override
-    protected RecyclerListView getListViewForSimpleGlass() {
-        return listView;
     }
 
     @Override
     public boolean isSupportEdgeToEdge() {
         return true;
+    }
+
+    /**
+     * ActionBarLayout lays this fragment out below the regular ActionBar and routes insets here.
+     * Left/right cutout insets pad the whole screen; bottom nav-bar + IME insets lift the input bar,
+     * shrinking the message list instead of drawing under system UI.
+     */
+    @Override
+    public WindowInsetsCompat onInsetsInternal(@NonNull View view, @NonNull WindowInsetsCompat windowInsets) {
+        WindowInsetsCompat result = super.onInsetsInternal(view, windowInsets);
+        Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+        Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+        int bottom = Math.max(bars.bottom, ime.bottom);
+        if (root != null) {
+            root.setPadding(bars.left, 0, bars.right, 0);
+        }
+        if (inputBar != null) {
+            inputBar.setPadding(inputBasePad, inputBasePad, inputBasePad, inputBasePad + bottom);
+        }
+        return result;
     }
 
     @Override
